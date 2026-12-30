@@ -149,13 +149,9 @@ datamorph batch ./raw_data/ ./processed/ --from csv --to parquet
 
 ## Pricing
 
-| Tier | Price | Features |
-|------|-------|----------|
-| **Free** | $0 | CLI only, 100 conversions/mo |
-| **Pro** | $12/mo | Unlimited conversions, streaming, batch mode, all formats |
-| **Suite** | $49/mo ($39/mo annual) | All 11 Revenue Holdings tools |
+DataMorph is an MIT-licensed CLI available from GitHub. DevForge describes its commercial services and paid plans as being in development; current pricing and availability may change.
 
-Get a license key at [revenueholdings.dev/pricing](https://coding-dev-tools.github.io/devforge/pricing.html).
+See the [DevForge pricing and early-access waitlist](https://coding-dev-tools.github.io/devforge/pricing.html) for updates. This is not a purchase or license-key issuance link.
 
 ---
 

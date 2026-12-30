@@ -191,9 +191,25 @@ class CsvReader(FormatReader):
         super().__init__()
         self.delimiter = delimiter
 
+    @staticmethod
+    def _check_header(fieldnames: list[str] | None) -> None:
+        seen: set[str] = set()
+        for field_name in fieldnames or []:
+            name = field_name.strip()
+            if name in seen:
+                raise ValueError(f"Duplicate CSV header after trimming: {name!r}")
+            seen.add(name)
+
+    def validate_header(self, path: str | Path) -> None:
+        """Check header before an output writer is allowed to open its file."""
+        with open(path, "r", newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f, delimiter=self.delimiter)
+            self._check_header(reader.fieldnames)
+
     def read_stream(self, path: str | Path) -> RowStream:
         with open(path, "r", newline="", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f, delimiter=self.delimiter)
+            self._check_header(reader.fieldnames)
             for row in reader:
                 # csv.DictReader stores overflow fields (rows with more
                 # columns than the header) under the key None — skip them
@@ -531,6 +547,20 @@ def convert(
     result.input_format = input_format
     result.output_format = output_format
 
+    # Never allow the writer to truncate its own input, including a path
+    # alias (hardlink or symlink). Compare filesystem identity, not spelling.
+    try:
+        same_file = Path(input_path).samefile(output_path)
+    except FileNotFoundError:
+        # A new output file cannot alias an existing input.
+        same_file = False
+    except OSError as e:
+        result.errors.append(f"Could not verify input/output file identity: {e}")
+        return result
+    if same_file:
+        result.errors.append("Input and output refer to the same file; choose a different output")
+        return result
+
     # Normalize csv_delimiter to delimiter for consistency
     all_kwargs: dict[str, Any] = dict(writer_kwargs)
     if "csv_delimiter" in all_kwargs:
@@ -553,6 +583,15 @@ def convert(
 
     reader = get_reader(input_format, **reader_kwargs)
     writer = get_writer(output_format, **filtered_writer_kwargs)
+
+    # CSV DictReader silently overwrites duplicate keys. Reject the normalized
+    # header before a writer or output-format schema preflight opens output.
+    if isinstance(reader, CsvReader):
+        try:
+            reader.validate_header(input_path)
+        except Exception as e:
+            result.errors.append(f"Conversion failed: {e}")
+            return result
 
     # If writing to parquet/avro, we may need field order from schema
     if output_format in ("parquet", "avro"):
@@ -631,6 +670,8 @@ def convert_batch(
 
     glob_pattern = f"**/{pattern}" if recursive else pattern
     batch = BatchConversionResult()
+    planned: list[tuple[Path, Path]] = []
+    destinations: dict[Path, int] = {}
 
     for input_path in sorted(input_dir.glob(glob_pattern)):
         if input_path.is_dir():
@@ -650,6 +691,19 @@ def convert_batch(
         output_path = output_dir / rel_path.with_suffix(
             _format_to_extension(output_format)
         )
+        planned.append((input_path, output_path))
+        destinations[output_path] = destinations.get(output_path, 0) + 1
+
+    # Preflight all output names so no colliding input overwrites another
+    # conversion or an existing destination. Keep independent files eligible.
+    for input_path, output_path in planned:
+        if destinations[output_path] > 1:
+            batch.results.append(ConversionResult(
+                input_format=input_format,
+                output_format=output_format,
+                errors=[f"Multiple inputs map to the same output: {output_path}"],
+            ))
+            continue
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         result = convert(

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+- Python API: `convert_batch()` now returns a `BatchConversionResult` rather than a list.
+  Use `batch.results` for conversion outcomes and `batch.skipped` for matched files
+  skipped due to format mismatch or unknown format. Previous list-based callers must
+  migrate iteration, indexing, length and empty-result checks to `batch.results`.
+  The CLI reports skipped files separately.
+
 ### Fixed
 - Fix ruff F402 lint error by renaming shadowed loop variable (`field` → `s_field`)
   in `AvroWriter` schema iteration.

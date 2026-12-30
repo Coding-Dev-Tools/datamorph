@@ -464,7 +464,8 @@ class TestConvertBatch:
         output_dir = tmp_path / "output"
 
         results = convert_batch(input_dir, output_dir, "csv", "json")
-        assert results == []
+        assert results.results == []
+        assert results.skipped == []
 
     def test_batch_single_file(self, tmp_path):
         """Batch convert a single CSV file to JSON."""
@@ -475,9 +476,10 @@ class TestConvertBatch:
         output_dir = tmp_path / "output"
 
         results = convert_batch(input_dir, output_dir, "csv", "json")
-        assert len(results) == 1
-        assert not results[0].errors
-        assert results[0].rows_written == 2
+        assert len(results.results) == 1
+        assert results.skipped == []
+        assert not results.results[0].errors
+        assert results.results[0].rows_written == 2
 
         # Output file should exist
         out_file = output_dir / "data.json"
@@ -493,7 +495,13 @@ class TestConvertBatch:
 
         # Only convert JSON files
         results = convert_batch(input_dir, output_dir, "json", "csv")
-        assert len(results) == 1  # Only the JSON file
+        assert len(results.results) == 1  # Only the JSON file
+        assert not results.results[0].errors
+        assert results.results[0].rows_written == 1
+        assert results.skipped == [{
+            "file": str(input_dir / "data.csv"), "detected_format": "csv"
+        }]
+        assert (output_dir / "data.csv").read_text(encoding="utf-8").splitlines() == ["x", "1"]
 
     def test_batch_skips_directories(self, tmp_path):
         """Directories in the glob should be skipped."""
@@ -504,7 +512,10 @@ class TestConvertBatch:
         output_dir = tmp_path / "output"
 
         results = convert_batch(input_dir, output_dir, "csv", "json")
-        assert len(results) == 1
+        assert len(results.results) == 1
+        assert not results.results[0].errors
+        assert results.skipped == []
+        assert (output_dir / "data.json").exists()
 
     def test_batch_with_pattern(self, tmp_path):
         """Batch convert should respect the pattern filter."""
@@ -516,8 +527,11 @@ class TestConvertBatch:
         output_dir = tmp_path / "output"
 
         results = convert_batch(input_dir, output_dir, "csv", "json", pattern="data.*")
-        assert len(results) == 1
-        assert results[0].rows_written == 1
+        assert len(results.results) == 1
+        assert not results.results[0].errors
+        assert results.results[0].rows_written == 1
+        assert results.skipped == []
+        assert [p.name for p in output_dir.iterdir()] == ["data.json"]
 
     def test_batch_recursive(self, tmp_path):
         """Recursive mode should find files in subdirectories."""
@@ -530,11 +544,16 @@ class TestConvertBatch:
 
         # Non-recursive: 0 files
         results = convert_batch(input_dir, output_dir, "csv", "json", recursive=False)
-        assert len(results) == 0
+        assert results.results == []
+        assert results.skipped == []
+        assert list(output_dir.iterdir()) == []
 
         # Recursive: 1 file
         results = convert_batch(input_dir, output_dir, "csv", "json", recursive=True)
-        assert len(results) == 1
+        assert len(results.results) == 1
+        assert not results.results[0].errors
+        assert results.skipped == []
+        assert (output_dir / "sub" / "data.json").exists()
 
 
 # ═══════════════════════════════════════════════════════════════════════
