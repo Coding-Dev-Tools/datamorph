@@ -593,19 +593,29 @@ def convert(
             result.errors.append(f"Conversion failed: {e}")
             return result
 
-    # If writing to parquet/avro, we may need field order from schema
-    if output_format in ("parquet", "avro"):
-        schema = reader.infer_schema(input_path)
-        field_names = [s["name"] for s in schema]
-        writer.set_field_order(field_names)
-    elif output_format == "csv":
-        # Get field order from first row for CSV header
-        sample = reader.read_stream(input_path)
-        try:
-            first_row = next(sample)
-            writer.set_field_order(list(first_row.keys()))
-        except StopIteration:
-            pass
+    # Resolve output field order before opening the destination. Malformed
+    # source data during schema inference or the first row must be reported
+    # just like stream failures, so a batch can continue with other inputs.
+    try:
+        if output_format in ("parquet", "avro"):
+            schema = reader.infer_schema(input_path)
+            field_names = [s["name"] for s in schema]
+            writer.set_field_order(field_names)
+        elif output_format == "csv":
+            # Get field order from first row for CSV header.
+            sample = reader.read_stream(input_path)
+            try:
+                first_row = next(sample)
+                writer.set_field_order(list(first_row.keys()))
+            except StopIteration:
+                pass
+            finally:
+                close = getattr(sample, "close", None)
+                if close is not None:
+                    close()
+    except Exception as e:
+        result.errors.append(f"Conversion failed: {e}")
+        return result
 
     # Convert. Wrap the source stream in a counter so ``rows_read`` reflects the
     # number of rows actually pulled from the reader -- accurate even when the
