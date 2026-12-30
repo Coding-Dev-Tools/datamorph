@@ -1,6 +1,7 @@
 """DataMorph package — batch format converter with streaming."""
 
-__version__ = "0.1.1"
+from importlib.metadata import PackageNotFoundError, version
+
 from .converters import (
     ConversionResult,
     ValidationResult,
@@ -10,6 +11,12 @@ from .converters import (
     supported_formats,
     validate,
 )
+
+try:
+    __version__ = version("datamorph-cli")
+except PackageNotFoundError:
+    # A source-only import has no installed distribution metadata.
+    __version__ = "0+unknown"
 
 __all__ = [
     "__version__",
