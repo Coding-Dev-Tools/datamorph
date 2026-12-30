@@ -1,4 +1,4 @@
-"""DataMorph CLI — Batch data format converter."""
+"""DataMorph CLI - Batch data format converter."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ err_console = Console(stderr=True)
 @click.group()
 @click.version_option(__version__, prog_name="datamorph")
 def cli() -> None:
-    """DataMorph — Convert between data formats with streaming support.
+    """DataMorph - Convert between data formats with streaming support.
 
     Supports CSV, JSON, JSONL, YAML, Parquet, Avro (and Protobuf with
     optional protobuf package).
@@ -84,8 +84,8 @@ def convert_cmd(
         sys.exit(1)
 
     console.print(
-        f"[green]✓[/green] Converted [bold]{result.rows_written}[/bold] rows "
-        f"from [cyan]{result.input_format}[/cyan] → [magenta]{result.output_format}[/magenta]"
+        f"[green]OK[/green] Converted [bold]{result.rows_written}[/bold] rows "
+        f"from [cyan]{result.input_format}[/cyan] -> [magenta]{result.output_format}[/magenta]"
     )
     console.print(f"  Input:  {input}")
     console.print(f"  Output: {output}")
@@ -320,19 +320,19 @@ def validate_cmd(
         console.print(json.dumps(output, indent=2))
     else:
         if result.valid:
-            console.print(f"[green]✓ VALID[/green] — {result.rows_checked} rows checked")
+            console.print(f"[green]VALID[/green] - {result.rows_checked} rows checked")
         else:
-            console.print(f"[red]✗ INVALID[/red] — {result.rows_checked} rows checked")
+            console.print(f"[red]INVALID[/red] - {result.rows_checked} rows checked")
 
         if result.errors:
             console.print("\n[bold red]Errors:[/bold red]")
             for err in result.errors:
-                console.print(f"  [red]•[/red] {err}")
+                console.print(f"  [red]-[/red] {err}")
 
         if result.warnings:
             console.print("\n[bold yellow]Warnings:[/bold yellow]")
             for warn in result.warnings:
-                console.print(f"  [yellow]•[/yellow] {warn}")
+                console.print(f"  [yellow]-[/yellow] {warn}")
 
     if not result.valid:
         sys.exit(1)
