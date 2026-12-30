@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Changed
+- Clarify the six registered formats and incremental read/write capabilities. The previous Protobuf and unrestricted streaming descriptions did not reflect the implemented converters.
 - Python API: `convert_batch()` now returns a `BatchConversionResult` rather than a list.
   Use `batch.results` for conversion outcomes and `batch.skipped` for matched files
   skipped due to format mismatch or unknown format. Previous list-based callers must

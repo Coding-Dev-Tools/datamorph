@@ -2,7 +2,7 @@
 
 [![GitHub stars](https://img.shields.io/github/stars/Coding-Dev-Tools/datamorph?style=social)](https://github.com/Coding-Dev-Tools/datamorph/stargazers)
 
-**Batch data format converter** — stream files over 10GB between CSV, JSON, Parquet, YAML, Avro, and more.
+**Batch data format converter** — convert CSV, JSON, JSONL, YAML, Parquet and Avro from one CLI.
 
 > ⭐ **Star this repo** if you work with data files — it helps other devs find DataMorph!
 
@@ -19,19 +19,19 @@ Part of the [Revenue Holdings](https://coding-dev-tools.github.io/devforge/) dev
 
 ## Why DataMorph?
 
-Every data engineer writes throwaway scripts to convert CSV to Parquet, JSON to YAML, or Avro to JSON. DataMorph replaces all of them with one CLI command. It streams row-by-row so files over 10GB fit in memory. It infers schemas automatically so you don't hand-write them. And it validates data against schemas in CI so malformed data never reaches production.
+DataMorph replaces common CSV-to-Parquet, JSON-to-YAML and similar conversion scripts with one CLI command. It infers schemas automatically and can validate files in CI to help catch malformed data before deployment. Memory use depends on both the input and output formats.
 
 **Before DataMorph:**
 ```python
 # One-off script #47 you'll never find again
 import pandas as pd
-df = pd.read_csv('huge_file.csv')  # OOM on 5GB+
+df = pd.read_csv('input.csv')
 df.to_parquet('output.parquet')
 ```
 
 **After DataMorph:**
 ```bash
-datamorph convert huge_file.csv output.parquet  # Streams, no OOM
+datamorph convert input.csv output.parquet
 ```
 
 ## Use Cases
@@ -46,8 +46,8 @@ datamorph convert huge_file.csv output.parquet  # Streams, no OOM
 
 ## Features
 
-- **6+ format pairs**: CSV ↔ JSON ↔ JSONL ↔ YAML ↔ Parquet ↔ Avro ↔ Protobuf
-- **Streaming**: Row-by-row processing for files >10GB — never OOM
+- **Six formats**: CSV, JSON, JSONL, YAML, Parquet, Avro. Protobuf conversion is not implemented, even if the protobuf package is installed.
+- **Incremental processing**: CSV and JSONL readers and writers process rows incrementally; Avro readers also yield rows, and Parquet readers use batches. JSON and YAML readers load the whole document. JSON, YAML, Parquet and Avro writers buffer all rows. Large-file memory use depends on the selected conversion, row sizes and available resources; there is no universal file-size guarantee.
 - **Schema inference**: Auto-detect field types from data, export as JSON
 - **Schema validation**: Check data files against expected schemas (CI-friendly, exit codes)
 - **Batch mode**: Convert entire directories at once with `--recursive`
@@ -133,17 +133,17 @@ datamorph batch ./raw_data/ ./processed/ --from csv --to parquet
 | Feature | DataMorph | pandas | csvkit | frictionless |
 |---------|-----------|--------|--------|-------------|
 | CSV → Parquet | ✅ | ✅ | ❌ | ✅ |
-| Streaming >10GB | ✅ | ❌ (OOM) | ❌ | ✅ |
+| Incremental processing | Format-dependent | Format-dependent | Format-dependent | Format-dependent |
 | Schema validation | ✅ | ❌ | ❌ | ✅ |
 | Batch directory convert | ✅ | ❌ | ❌ | ❌ |
-| 6+ format pairs | ✅ | ✅ (with libs) | ❌ | ✅ |
+| Multiple data formats | ✅ | ✅ (with libs) | ❌ | ✅ |
 | CI exit codes | ✅ | ❌ | ❌ | ✅ |
 | Zero-config | ✅ | ❌ | ✅ | ❌ |
 | Single binary install | ✅ | ❌ | ✅ | ❌ |
 
-**DataMorph vs pandas**: pandas loads the entire file into memory. DataMorph streams row-by-row — no OOM on large files, no DataFrame boilerplate.
+**DataMorph vs pandas**: DataMorph provides a CLI for common conversions without writing DataFrame boilerplate. Use the formats command to inspect incremental read/write support; some conversions use in-memory rows or a pandas DataFrame.
 
-**DataMorph vs csvkit**: csvkit only handles CSV. DataMorph supports 6+ formats including Parquet and Avro.
+**DataMorph vs csvkit**: DataMorph supports six registered formats including Parquet and Avro.
 
 **DataMorph vs frictionless**: frictionless is a framework with a Python API. DataMorph is a zero-config CLI — `pip install` and go.
 

@@ -1,4 +1,4 @@
-"""DataMorph package — batch format converter with streaming."""
+"""DataMorph package - batch format converter with format-dependent memory use."""
 
 from importlib.metadata import PackageNotFoundError, version
 

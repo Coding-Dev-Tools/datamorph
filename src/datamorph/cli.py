@@ -26,10 +26,11 @@ err_console = Console(stderr=True)
 @click.group()
 @click.version_option(__version__, prog_name="datamorph")
 def cli() -> None:
-    """DataMorph - Convert between data formats with streaming support.
+    """DataMorph - Convert between data formats.
 
-    Supports CSV, JSON, JSONL, YAML, Parquet, Avro (and Protobuf with
-    optional protobuf package).
+    Supports CSV, JSON, JSONL, YAML, Parquet, and Avro.
+    Protobuf conversion is not implemented.
+    Memory use depends on both input and output formats.
 
     Also try: batch, schema, formats, validate
     """
@@ -225,7 +226,8 @@ def formats_cmd() -> None:
     table.add_column("Format", style="cyan")
     table.add_column("Read", style="green")
     table.add_column("Write", style="green")
-    table.add_column("Streaming", style="yellow")
+    table.add_column("Streaming read", style="yellow")
+    table.add_column("Streaming write", style="yellow")
 
     from .converters import _READERS, _WRITERS
 
@@ -233,10 +235,12 @@ def formats_cmd() -> None:
     for fmt in all_formats:
         can_read = "yes" if fmt in _READERS else ""
         can_write = "yes" if fmt in _WRITERS else ""
-        can_stream = "yes" if fmt in ("csv", "jsonl", "avro") else ""
-        table.add_row(fmt, can_read, can_write, can_stream)
+        stream_read = "yes" if fmt in ("csv", "jsonl", "avro", "parquet") else ""
+        stream_write = "yes" if fmt in ("csv", "jsonl") else ""
+        table.add_row(fmt, can_read, can_write, stream_read, stream_write)
 
     console.print(table)
+    console.print("Streaming columns describe incremental format operations, not a memory guarantee.")
 
 
 # ── validate ─────────────────────────────────────────────────────────

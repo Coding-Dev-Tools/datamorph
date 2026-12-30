@@ -1,7 +1,8 @@
 """Data format conversion engine for DataMorph.
 
-Supports: CSV, JSON, YAML, Parquet, Avro, Protobuf (via optional protobuf dep).
-All conversions are streaming-safe (row-by-row for text formats, row-group for columnar).
+Supports CSV, JSON, JSONL, YAML, Parquet and Avro. Protobuf conversion is not implemented.
+CSV/JSONL read and write incrementally; Avro/Parquet read incrementally.
+JSON/YAML readers and JSON/YAML/Parquet/Avro writers buffer data.
 """
 
 from __future__ import annotations
@@ -85,7 +86,7 @@ class FormatReader(ABC):
 
     @abstractmethod
     def read_stream(self, path: str | Path) -> RowStream:
-        """Read rows one at a time (streaming-safe)."""
+        """Yield rows; implementations may buffer source data."""
         ...
 
     def read_all(self, path: str | Path) -> list[Row]:
@@ -482,8 +483,7 @@ def _avro_type_for_schema(schema_type: str) -> str:
 # ── Protobuf Reader/Writer (optional) ─────────────────────────────────
 
 
-# Protobuf support requires a compiled .proto file descriptor.
-# We provide a schema-based dynamic approach for well-known structures.
+# Reserved for future Protobuf conversion; no reader or writer is registered.
 class ProtobufConversionError(Exception):
     pass
 
