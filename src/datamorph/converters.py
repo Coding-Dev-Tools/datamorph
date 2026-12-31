@@ -216,7 +216,7 @@ class CsvReader(FormatReader):
                 # columns than the header) under the key None — skip them
                 # instead of crashing on None.strip().
                 yield {
-                    k.strip(): v.strip() if v else None
+                    k.strip(): v if v else None
                     for k, v in row.items()
                     if k is not None
                 }

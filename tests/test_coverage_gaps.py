@@ -342,8 +342,8 @@ class TestCsvReaderNoneKey:
         assert rows[0] == {"name": "Alice", "email": None}
         assert rows[1] == {"name": "Bob", "email": "bob@test.com"}
 
-    def test_whitespace_stripped(self, tmp_path):
-        """Values with surrounding whitespace should be stripped."""
+    def test_whitespace_preserved(self, tmp_path):
+        """Nonempty CSV cell whitespace should be preserved."""
         from datamorph.converters import CsvReader
 
         path = tmp_path / "spaces.csv"
@@ -352,7 +352,7 @@ class TestCsvReaderNoneKey:
         reader = CsvReader()
         rows = list(reader.read_stream(path))
         assert len(rows) == 1
-        assert rows[0] == {"name": "Alice", "city": "NYC"}
+        assert rows[0] == {"name": "  Alice  ", "city": "  NYC  "}
 
 
 # ═══════════════════════════════════════════════════════════════════════

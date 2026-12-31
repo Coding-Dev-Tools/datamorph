@@ -11,6 +11,7 @@
   The CLI reports skipped files separately.
 
 ### Fixed
+- Preserve meaningful whitespace in nonempty CSV cells; genuinely empty cells still become null.
 - Fix ruff F402 lint error by renaming shadowed loop variable (`field` → `s_field`)
   in `AvroWriter` schema iteration.
 

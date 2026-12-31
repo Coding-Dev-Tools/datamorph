@@ -74,7 +74,7 @@ class HeaderCollisionTests(unittest.TestCase):
         source.write_text("name ; count\n a ; 2 \n", encoding="utf-8-sig")
         run = self.run_cli("convert", source, output, "--csv-delimiter", ";")
         self.assertEqual(run.returncode, 0)
-        self.assertEqual(json.loads(output.read_text()), [{"name": "a", "count": "2"}])
+        self.assertEqual(json.loads(output.read_text()), [{"name": " a ", "count": " 2 "}])
 
     def test_duplicate_header_reports_no_rows(self):
         source = self.root / "input.csv"
