@@ -55,28 +55,33 @@ datamorph convert input.csv output.parquet
 
 ## Installation
 
-**pip (Python):**
+**Python (source checkout):**
+
+PyPI and npm package publication is not currently verified. Install from the GitHub source using Python 3.10 or later:
+
 ```bash
-pip install git+https://github.com/Coding-Dev-Tools/datamorph.git
+git clone https://github.com/Coding-Dev-Tools/datamorph.git
+cd datamorph
+python -m pip install .
+datamorph --help
 ```
 
-**npm (Node.js wrapper — publishing pending):**
-```bash
-# Not yet available — install via pip instead
-```
-Then run: `datamorph --help`
+For a reproducible install, check out the desired published Git tag or commit before running pip. The Node.js wrapper is included in the repository but is not a standalone Python installation. Registry, Homebrew and Scoop availability is not asserted here.
 
-**Homebrew (macOS/Linux):**
-```bash
-brew tap Coding-Dev-Tools/tap
-brew install datamorph
+## Migrating from 1.x to 2.0
+
+The Python `convert_batch()` API returns a structured `BatchConversionResult`. Use `batch.results` for the list of individual conversion outcomes and `batch.skipped` for matching files that were skipped because the detected format was different or unknown.
+
+```python
+from datamorph import convert_batch
+
+batch = convert_batch("input", "output", "csv", "json")
+for result in batch.results:
+    print(result)
+print("Skipped:", batch.skipped)
 ```
 
-**Scoop (Windows):**
-```bash
-scoop bucket add Coding-Dev-Tools https://github.com/Coding-Dev-Tools/scoop-bucket
-scoop install datamorph
-```
+Replace old list-based iteration, indexing, `len(batch)` and empty-result checks with the equivalent operations on `batch.results`. Nonempty CSV cells retain leading and trailing whitespace, including whitespace-only values; truly empty cells still become null. If your workflow previously relied on trimming cells, normalize them explicitly after reading or conversion.
 
 ## Quick Start
 
@@ -139,13 +144,13 @@ datamorph batch ./raw_data/ ./processed/ --from csv --to parquet
 | Multiple data formats | ✅ | ✅ (with libs) | ❌ | ✅ |
 | CI exit codes | ✅ | ❌ | ❌ | ✅ |
 | Zero-config | ✅ | ❌ | ✅ | ❌ |
-| Single binary install | ✅ | ❌ | ✅ | ❌ |
+| Standalone CLI entry point | ✅ | ❌ | ✅ | ❌ |
 
 **DataMorph vs pandas**: DataMorph provides a CLI for common conversions without writing DataFrame boilerplate. Use the formats command to inspect incremental read/write support; some conversions use in-memory rows or a pandas DataFrame.
 
 **DataMorph vs csvkit**: DataMorph supports six registered formats including Parquet and Avro.
 
-**DataMorph vs frictionless**: frictionless is a framework with a Python API. DataMorph is a zero-config CLI — `pip install` and go.
+**DataMorph vs frictionless**: frictionless is a framework with a Python API. DataMorph is a zero-config CLI — install from source and go.
 
 ## Pricing
 

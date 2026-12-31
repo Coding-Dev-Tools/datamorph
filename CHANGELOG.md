@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [2.0.0] — Unreleased candidate
 
 ### Changed
 - Clarify the six registered formats and incremental read/write capabilities. The previous Protobuf and unrestricted streaming descriptions did not reflect the implemented converters.
@@ -17,7 +17,7 @@
 
 ### Release-channel notes
 - The repository still includes the npm wrapper (`package.json`, `cli.js`) and its npm publishing workflow. GitHub release publication currently triggers both the PyPI and npm workflows.
-- The existing v1.2.0 tag predates this change set. A new release version and explicit packaging-channel decision are required before publication.
+- The existing v1.2.0 tag predates this change set. This candidate proposes Python 2.0.0 for the breaking batch API and CSV whitespace semantics; public release and packaging channels require an explicit decision.
 
 ## [0.1.1] — 2026-05-18
 
