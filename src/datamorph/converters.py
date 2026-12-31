@@ -253,8 +253,7 @@ class JsonReader(FormatReader):
             yield from data
         elif isinstance(data, dict):
             # If it's a dict of dicts (e.g., keyed objects)
-            first_val = next(iter(data.values())) if data else None
-            if isinstance(first_val, dict):
+            if data and all(isinstance(val, dict) for val in data.values()):
                 for val in data.values():
                     yield val
             else:
