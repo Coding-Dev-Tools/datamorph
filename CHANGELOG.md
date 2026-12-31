@@ -15,9 +15,9 @@
 - Fix ruff F402 lint error by renaming shadowed loop variable (`field` → `s_field`)
   in `AvroWriter` schema iteration.
 
-### Removed
-- Remove dead `npm-publish.yml` GitHub Actions workflow (datamorph is a Python CLI
-  tool, has no `package.json`, and the workflow would fail on every release).
+### Release-channel notes
+- The repository still includes the npm wrapper (`package.json`, `cli.js`) and its npm publishing workflow. GitHub release publication currently triggers both the PyPI and npm workflows.
+- The existing v1.2.0 tag predates this change set. A new release version and explicit packaging-channel decision are required before publication.
 
 ## [0.1.1] — 2026-05-18
 
