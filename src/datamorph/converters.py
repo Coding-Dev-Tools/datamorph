@@ -428,12 +428,12 @@ class AvroWriter(FormatWriter):
         # (handles nullable fields, mixed types, etc.)
         schema_data = _infer_schema_from_rows(rows_list)
 
-        # Detect which fields contain null values
+        # Detect which fields contain null values or are absent in some rows.
         nullable_fields: set[str] = set()
         for row in rows_list:
             for s_field in schema_data:
                 fn = s_field["name"]
-                if fn in row and row[fn] is None:
+                if row.get(fn) is None:
                     nullable_fields.add(fn)
 
         fields: list[dict[str, Any]] = []
