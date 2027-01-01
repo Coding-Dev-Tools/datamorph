@@ -60,7 +60,7 @@ class HeaderCollisionTests(unittest.TestCase):
             with self.subTest(command=command):
                 run = self.run_cli(command, source)
                 self.assertEqual(run.returncode, 1)
-                self.assertIn("Duplicate CSV header", run.stdout + run.stderr)
+                self.assertRegex(run.stdout + run.stderr, r"Duplicate\s+CSV\s+header")
                 self.assertNotIn("Traceback", run.stderr)
 
     def test_custom_delimiter_and_normal_values(self):
