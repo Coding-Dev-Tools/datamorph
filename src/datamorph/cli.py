@@ -201,7 +201,7 @@ def schema_cmd(
         sys.exit(1)
 
     if json_output:
-        console.print(json.dumps(schema, indent=2))
+        click.echo(json.dumps(schema, indent=2))
         return
 
     table = Table(title=f"Schema: {file} ({fmt})")
@@ -321,7 +321,7 @@ def validate_cmd(
             "errors": result.errors,
             "warnings": result.warnings,
         }
-        console.print(json.dumps(output, indent=2))
+        click.echo(json.dumps(output, indent=2))
     else:
         if result.valid:
             console.print(f"[green]VALID[/green] - {result.rows_checked} rows checked")
