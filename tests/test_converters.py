@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import json
+import shutil
+import subprocess
+import sys
+import sysconfig
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
 import yaml
 
+from datamorph import __version__
 from datamorph.cli import cli
 from datamorph.converters import (
     _infer_type,
@@ -443,7 +449,26 @@ class TestCLI:
     def test_version(self, runner):
         result = runner.invoke(cli, ["--version"])
         assert result.exit_code == 0
-        assert "0.1.1" in result.output
+        assert __version__ == version("datamorph-cli")
+        assert result.output.strip() == f"datamorph, version {__version__}"
+
+    def test_installed_console_version(self):
+        executable = shutil.which("datamorph", path=sysconfig.get_path("scripts"))
+        assert executable is not None, "datamorph console script must be installed"
+        result = subprocess.run([executable, "--version"], capture_output=True, text=True, check=True)
+        assert result.stdout.strip() == f"datamorph, version {version('datamorph-cli')}"
+
+    def test_source_import_without_distribution_metadata(self):
+        code = (
+            "from importlib.metadata import PackageNotFoundError; "
+            "from unittest.mock import patch; "
+            "with_metadata_missing = patch('importlib.metadata.version', side_effect=PackageNotFoundError); "
+            "with_metadata_missing.start(); "
+            "import datamorph; "
+            "assert datamorph.__version__ == '0+unknown'; "
+            "assert callable(datamorph.convert)"
+        )
+        subprocess.run([sys.executable, "-c", code], check=True)
 
     def test_help(self, runner):
         result = runner.invoke(cli, ["--help"])

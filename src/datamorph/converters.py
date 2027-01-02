@@ -1,7 +1,8 @@
 """Data format conversion engine for DataMorph.
 
-Supports: CSV, JSON, YAML, Parquet, Avro, Protobuf (via optional protobuf dep).
-All conversions are streaming-safe (row-by-row for text formats, row-group for columnar).
+Supports CSV, JSON, JSONL, YAML, Parquet and Avro. Protobuf conversion is not implemented.
+CSV/JSONL read and write incrementally; Avro/Parquet read incrementally.
+JSON/YAML readers and JSON/YAML/Parquet/Avro writers buffer data.
 """
 
 from __future__ import annotations
@@ -85,7 +86,7 @@ class FormatReader(ABC):
 
     @abstractmethod
     def read_stream(self, path: str | Path) -> RowStream:
-        """Read rows one at a time (streaming-safe)."""
+        """Yield rows; implementations may buffer source data."""
         ...
 
     def read_all(self, path: str | Path) -> list[Row]:
@@ -191,15 +192,31 @@ class CsvReader(FormatReader):
         super().__init__()
         self.delimiter = delimiter
 
+    @staticmethod
+    def _check_header(fieldnames: list[str] | None) -> None:
+        seen: set[str] = set()
+        for field_name in fieldnames or []:
+            name = field_name.strip()
+            if name in seen:
+                raise ValueError(f"Duplicate CSV header after trimming: {name!r}")
+            seen.add(name)
+
+    def validate_header(self, path: str | Path) -> None:
+        """Check header before an output writer is allowed to open its file."""
+        with open(path, "r", newline="", encoding="utf-8-sig") as f:
+            reader = csv.DictReader(f, delimiter=self.delimiter)
+            self._check_header(reader.fieldnames)
+
     def read_stream(self, path: str | Path) -> RowStream:
         with open(path, "r", newline="", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f, delimiter=self.delimiter)
+            self._check_header(reader.fieldnames)
             for row in reader:
                 # csv.DictReader stores overflow fields (rows with more
                 # columns than the header) under the key None — skip them
                 # instead of crashing on None.strip().
                 yield {
-                    k.strip(): v.strip() if v else None
+                    k.strip(): v if v else None
                     for k, v in row.items()
                     if k is not None
                 }
@@ -236,8 +253,7 @@ class JsonReader(FormatReader):
             yield from data
         elif isinstance(data, dict):
             # If it's a dict of dicts (e.g., keyed objects)
-            first_val = next(iter(data.values())) if data else None
-            if isinstance(first_val, dict):
+            if data and all(isinstance(val, dict) for val in data.values()):
                 for val in data.values():
                     yield val
             else:
@@ -411,12 +427,12 @@ class AvroWriter(FormatWriter):
         # (handles nullable fields, mixed types, etc.)
         schema_data = _infer_schema_from_rows(rows_list)
 
-        # Detect which fields contain null values
+        # Detect which fields contain null values or are absent in some rows.
         nullable_fields: set[str] = set()
         for row in rows_list:
             for s_field in schema_data:
                 fn = s_field["name"]
-                if fn in row and row[fn] is None:
+                if row.get(fn) is None:
                     nullable_fields.add(fn)
 
         fields: list[dict[str, Any]] = []
@@ -466,8 +482,7 @@ def _avro_type_for_schema(schema_type: str) -> str:
 # ── Protobuf Reader/Writer (optional) ─────────────────────────────────
 
 
-# Protobuf support requires a compiled .proto file descriptor.
-# We provide a schema-based dynamic approach for well-known structures.
+# Reserved for future Protobuf conversion; no reader or writer is registered.
 class ProtobufConversionError(Exception):
     pass
 
@@ -531,6 +546,20 @@ def convert(
     result.input_format = input_format
     result.output_format = output_format
 
+    # Never allow the writer to truncate its own input, including a path
+    # alias (hardlink or symlink). Compare filesystem identity, not spelling.
+    try:
+        same_file = Path(input_path).samefile(output_path)
+    except FileNotFoundError:
+        # A new output file cannot alias an existing input.
+        same_file = False
+    except OSError as e:
+        result.errors.append(f"Could not verify input/output file identity: {e}")
+        return result
+    if same_file:
+        result.errors.append("Input and output refer to the same file; choose a different output")
+        return result
+
     # Normalize csv_delimiter to delimiter for consistency
     all_kwargs: dict[str, Any] = dict(writer_kwargs)
     if "csv_delimiter" in all_kwargs:
@@ -554,19 +583,38 @@ def convert(
     reader = get_reader(input_format, **reader_kwargs)
     writer = get_writer(output_format, **filtered_writer_kwargs)
 
-    # If writing to parquet/avro, we may need field order from schema
-    if output_format in ("parquet", "avro"):
-        schema = reader.infer_schema(input_path)
-        field_names = [s["name"] for s in schema]
-        writer.set_field_order(field_names)
-    elif output_format == "csv":
-        # Get field order from first row for CSV header
-        sample = reader.read_stream(input_path)
+    # CSV DictReader silently overwrites duplicate keys. Reject the normalized
+    # header before a writer or output-format schema preflight opens output.
+    if isinstance(reader, CsvReader):
         try:
-            first_row = next(sample)
-            writer.set_field_order(list(first_row.keys()))
-        except StopIteration:
-            pass
+            reader.validate_header(input_path)
+        except Exception as e:
+            result.errors.append(f"Conversion failed: {e}")
+            return result
+
+    # Resolve output field order before opening the destination. Malformed
+    # source data during schema inference or the first row must be reported
+    # just like stream failures, so a batch can continue with other inputs.
+    try:
+        if output_format in ("parquet", "avro"):
+            schema = reader.infer_schema(input_path)
+            field_names = [s["name"] for s in schema]
+            writer.set_field_order(field_names)
+        elif output_format == "csv":
+            # Get field order from first row for CSV header.
+            sample = reader.read_stream(input_path)
+            try:
+                first_row = next(sample)
+                writer.set_field_order(list(first_row.keys()))
+            except StopIteration:
+                pass
+            finally:
+                close = getattr(sample, "close", None)
+                if close is not None:
+                    close()
+    except Exception as e:
+        result.errors.append(f"Conversion failed: {e}")
+        return result
 
     # Convert. Wrap the source stream in a counter so ``rows_read`` reflects the
     # number of rows actually pulled from the reader -- accurate even when the
@@ -631,6 +679,8 @@ def convert_batch(
 
     glob_pattern = f"**/{pattern}" if recursive else pattern
     batch = BatchConversionResult()
+    planned: list[tuple[Path, Path]] = []
+    destinations: dict[Path, int] = {}
 
     for input_path in sorted(input_dir.glob(glob_pattern)):
         if input_path.is_dir():
@@ -650,6 +700,19 @@ def convert_batch(
         output_path = output_dir / rel_path.with_suffix(
             _format_to_extension(output_format)
         )
+        planned.append((input_path, output_path))
+        destinations[output_path] = destinations.get(output_path, 0) + 1
+
+    # Preflight all output names so no colliding input overwrites another
+    # conversion or an existing destination. Keep independent files eligible.
+    for input_path, output_path in planned:
+        if destinations[output_path] > 1:
+            batch.results.append(ConversionResult(
+                input_format=input_format,
+                output_format=output_format,
+                errors=[f"Multiple inputs map to the same output: {output_path}"],
+            ))
+            continue
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         result = convert(

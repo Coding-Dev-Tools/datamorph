@@ -1,4 +1,4 @@
 # GitHub Pages Jekyll config
 title: DataMorph
-description: Batch data format converter — stream files between CSV, JSON, Parquet, YAML, Avro, and more
+description: Batch conversion between CSV, JSON, JSONL, YAML, Parquet and Avro
 theme: jekyll-theme-cayman

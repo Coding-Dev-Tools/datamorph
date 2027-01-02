@@ -1,4 +1,4 @@
-"""DataMorph CLI — Batch data format converter."""
+"""DataMorph CLI - Batch data format converter."""
 
 from __future__ import annotations
 
@@ -26,10 +26,11 @@ err_console = Console(stderr=True)
 @click.group()
 @click.version_option(__version__, prog_name="datamorph")
 def cli() -> None:
-    """DataMorph — Convert between data formats with streaming support.
+    """DataMorph - Convert between data formats.
 
-    Supports CSV, JSON, JSONL, YAML, Parquet, Avro (and Protobuf with
-    optional protobuf package).
+    Supports CSV, JSON, JSONL, YAML, Parquet, and Avro.
+    Protobuf conversion is not implemented.
+    Memory use depends on both input and output formats.
 
     Also try: batch, schema, formats, validate
     """
@@ -84,8 +85,8 @@ def convert_cmd(
         sys.exit(1)
 
     console.print(
-        f"[green]✓[/green] Converted [bold]{result.rows_written}[/bold] rows "
-        f"from [cyan]{result.input_format}[/cyan] → [magenta]{result.output_format}[/magenta]"
+        f"[green]OK[/green] Converted [bold]{result.rows_written}[/bold] rows "
+        f"from [cyan]{result.input_format}[/cyan] -> [magenta]{result.output_format}[/magenta]"
     )
     console.print(f"  Input:  {input}")
     console.print(f"  Output: {output}")
@@ -200,7 +201,7 @@ def schema_cmd(
         sys.exit(1)
 
     if json_output:
-        console.print(json.dumps(schema, indent=2))
+        click.echo(json.dumps(schema, indent=2))
         return
 
     table = Table(title=f"Schema: {file} ({fmt})")
@@ -225,7 +226,8 @@ def formats_cmd() -> None:
     table.add_column("Format", style="cyan")
     table.add_column("Read", style="green")
     table.add_column("Write", style="green")
-    table.add_column("Streaming", style="yellow")
+    table.add_column("Streaming read", style="yellow")
+    table.add_column("Streaming write", style="yellow")
 
     from .converters import _READERS, _WRITERS
 
@@ -233,10 +235,12 @@ def formats_cmd() -> None:
     for fmt in all_formats:
         can_read = "yes" if fmt in _READERS else ""
         can_write = "yes" if fmt in _WRITERS else ""
-        can_stream = "yes" if fmt in ("csv", "jsonl", "avro") else ""
-        table.add_row(fmt, can_read, can_write, can_stream)
+        stream_read = "yes" if fmt in ("csv", "jsonl", "avro", "parquet") else ""
+        stream_write = "yes" if fmt in ("csv", "jsonl") else ""
+        table.add_row(fmt, can_read, can_write, stream_read, stream_write)
 
     console.print(table)
+    console.print("Streaming columns describe incremental format operations, not a memory guarantee.")
 
 
 # ── validate ─────────────────────────────────────────────────────────
@@ -317,22 +321,22 @@ def validate_cmd(
             "errors": result.errors,
             "warnings": result.warnings,
         }
-        console.print(json.dumps(output, indent=2))
+        click.echo(json.dumps(output, indent=2))
     else:
         if result.valid:
-            console.print(f"[green]✓ VALID[/green] — {result.rows_checked} rows checked")
+            console.print(f"[green]VALID[/green] - {result.rows_checked} rows checked")
         else:
-            console.print(f"[red]✗ INVALID[/red] — {result.rows_checked} rows checked")
+            console.print(f"[red]INVALID[/red] - {result.rows_checked} rows checked")
 
         if result.errors:
             console.print("\n[bold red]Errors:[/bold red]")
             for err in result.errors:
-                console.print(f"  [red]•[/red] {err}")
+                console.print(f"  [red]-[/red] {err}")
 
         if result.warnings:
             console.print("\n[bold yellow]Warnings:[/bold yellow]")
             for warn in result.warnings:
-                console.print(f"  [yellow]•[/yellow] {warn}")
+                console.print(f"  [yellow]-[/yellow] {warn}")
 
     if not result.valid:
         sys.exit(1)
